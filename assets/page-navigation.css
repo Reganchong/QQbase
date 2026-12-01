@@ -1,0 +1,99 @@
+.page-navigation {
+    position: fixed;
+    z-index: 50;
+    top: 12px;
+    right: 14px;
+    color: #2f2d2b;
+}
+
+.page-navigation .page-navigation-toggle {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 1px solid #5c634b;
+    border-radius: 11px;
+    background: #5c634b;
+    color: #fff;
+    box-shadow: 0 3px 12px rgba(47, 45, 43, 0.2);
+    cursor: pointer;
+}
+
+.page-navigation .page-navigation-toggle:hover,
+.page-navigation .page-navigation-toggle[aria-expanded="true"] {
+    background: #474d39;
+}
+
+.page-navigation-toggle span {
+    width: 20px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    box-shadow: 0 -6px currentColor, 0 6px currentColor;
+}
+
+.page-navigation .page-navigation-links {
+    box-sizing: border-box;
+    width: 210px;
+    max-width: calc(100vw - 28px);
+    max-height: calc(100vh - 76px);
+    overflow-y: auto;
+    margin: 8px 0 0;
+    padding: 6px;
+    list-style: none;
+    border: 1px solid #d7d0c8;
+    border-top: 3px solid #c4785a;
+    border-radius: 12px;
+    background: #f7f5f2;
+    box-shadow: 0 6px 24px rgba(47, 45, 43, 0.2);
+}
+
+.page-navigation a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 7px;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.page-navigation a:hover,
+.page-navigation a[aria-current="page"] {
+    background: #e7ebdf;
+    color: #474d39;
+}
+
+.page-navigation a[aria-current="page"] {
+    font-weight: 700;
+}
+
+.page-navigation :focus-visible {
+    outline: 2px solid #a45a41;
+    outline-offset: 2px;
+}
+
+@media screen and (max-width: 600px) {
+    body.has-page-navigation:not(.navigation-in-top-bar) {
+        padding-top: 64px;
+    }
+}
+
+@media screen and (min-width: 601px) and (max-width: 1240px) {
+    .has-page-navigation .record-page-header {
+        padding-right: 66px;
+    }
+}
+
+.has-page-navigation.navigation-in-top-bar .top-bar {
+    padding-right: 70px;
+}
+
+@media print {
+    .page-navigation {
+        display: none;
+    }
+}
