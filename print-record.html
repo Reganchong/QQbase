@@ -42,6 +42,13 @@ h1{margin:0;color:var(--green);font-size:24px}
   line-height:1.8;
 }
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;color:var(--orange)}
+.local-photos{margin:18px 0 0;padding:14px;border:1px solid var(--border);border-radius:10px;min-width:0}
+.local-photos legend{color:var(--green);font-weight:700}
+.local-photos p{margin:0 0 12px}
+.local-photo-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.local-photo-fields label{display:grid;gap:4px;font-size:14px}
+.local-photo-fields input,.local-photo-fields textarea{box-sizing:border-box;width:100%;min-width:0;font:inherit}
+.local-photo-fields textarea{resize:vertical}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 button,a.btn{
   border:0;
@@ -113,15 +120,6 @@ button,a.btn{
   color:var(--sub);
 }
 .btn{background:var(--green);color:#fff}
-.note{
-  margin-top:18px;
-  padding:12px 14px;
-  border-left:4px solid var(--green);
-  background:#f0f2ed;
-  color:var(--sub);
-  font-size:13px;
-  line-height:1.7;
-}
 #error{margin-top:15px;color:#a5453d;white-space:pre-wrap;font-size:13px}
 </style>
 <link rel="stylesheet" href="assets/page-navigation.css">
@@ -137,8 +135,22 @@ button,a.btn{
       <div>作品編號：<span id="recordCode" class="code">讀取中……</span></div>
       <div>題材名稱：<span id="titleText">—</span></div>
       <div>輸出格式：<strong>.docx</strong></div>
-      <div>影像處理：<strong>所有照片與影像說明欄位保持空白</strong></div>
     </div>
+
+    <fieldset class="local-photos" id="localPhotos">
+      <legend>本機照片（選填）</legend>
+      <p class="sub">照片暫存在此頁，關閉或重新整理後須重新選取。預覽與下載會在瀏覽器內將照片嵌入 Word，過程不會上傳照片。</p>
+      <div class="local-photo-fields">
+        <label>代表照片 <input id="representativePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label>近景影像（最多 8 張） <input id="closePhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <label>細部影像（最多 2 張） <input id="detailPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <label>代表照片攝影日期 <input id="representativeDate" type="date"></label>
+        <label>代表照片攝影者 <input id="representativePhotographer" type="text"></label>
+        <label>代表照片授權說明 <input id="representativeRights" type="text"></label>
+        <label>第 1 張細部影像說明 <textarea id="detailNote1" rows="2"></textarea></label>
+        <label>第 2 張細部影像說明 <textarea id="detailNote2" rows="2"></textarea></label>
+      </div>
+    </fieldset>
 
     <div class="actions">
       <button id="previewBtn" type="button" disabled>預覽調查表</button>
@@ -146,9 +158,6 @@ button,a.btn{
       <a class="btn" href="query.html">返回調查結果資料庫</a>
     </div>
 
-    <div class="note">
-      這份 Word 只帶入調查記錄，不會從雲端下載或插入任何照片。部件影像、細部影像、照片檔名與影像說明區域會保留空白，方便後續在 Word 中自行補充。
-    </div>
     <div id="error"></div>
   </div>
 </div>
@@ -176,6 +185,7 @@ button,a.btn{
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { embedSurveyPhotos } from "./assets/survey-photos.js";
 
 const SUPABASE_URL = "https://kappwvkerqdsvpgzamnc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_WIVgXV-WgBcveNX2yvLs8g_Y2tYDomD";
@@ -208,6 +218,7 @@ const previewDownloadBtn = document.getElementById("previewDownloadBtn");
 const previewLoading = document.getElementById("previewLoading");
 const docxPreview = document.getElementById("docxPreview");
 const errorBox = document.getElementById("error");
+const localPhotos = document.getElementById("localPhotos");
 let payload = null;
 let lastGeneratedBlob = null;
 
@@ -241,11 +252,14 @@ function buildData(r,c,repairs) {
     S:r.direction==="S", N:r.direction==="N"
   };
 
-  const location_block =
-    `殿區：${AREA_NAMES[r.area]||r.area||""}    ` +
-    `屋面朝向：${dir.E?"■":"□"}東  ${dir.W?"■":"□"}西  ${dir.S?"■":"□"}南  ${dir.N?"■":"□"}北\n` +
-    `屋頂部位：${ROOF_NAMES[r.roof_position]||r.roof_position||""}    ` +
-    `構件：${COMPONENT_NAMES[r.component_code]||r.component_code||""}`;
+  const direction_choices = `${dir.E?"■":"□"} 東  ${dir.W?"■":"□"} 西  ${dir.S?"■":"□"} 南  ${dir.N?"■":"□"} 北`;
+  const placementChoices = (value, options) => Object.entries(options)
+    .map(([code, name]) => radio(value, code, name))
+    .concat(Object.hasOwn(options, value) ? "□ 其他" : `${value ? "■" : "□"} 其他：${txt(value)}`)
+    .join("  ");
+  const placement_block =
+    `【建築區域】${placementChoices(r.area, AREA_NAMES)}\n` +
+    `【屋面部位】${placementChoices(r.roof_position, ROOF_NAMES)}`;
 
   const age_block =
     `${radio(r.decoration_age_class,"50年以上","製成年代逾50年以上裝飾工藝")}   ` +
@@ -298,7 +312,8 @@ function buildData(r,c,repairs) {
   const material_basis_block =
     `${mark(r.material_basis,"現場目視")}  ${mark(r.material_basis,"材料外露")}  ${mark(r.material_basis,"修復報告")}  ` +
     `${mark(r.material_basis,"施工紀錄")}  ${mark(r.material_basis,"匠師訪談")}  ${mark(r.material_basis,"材料檢測")}\n` +
-    `${mark(r.material_basis,"歷史文獻")}  ${selectedOther(r.material_basis,["現場目視","材料外露","修復報告","施工紀錄","匠師訪談","材料檢測","歷史文獻"])}`;
+    `${mark(r.material_basis,"歷史文獻")}  ${selectedOther(r.material_basis,["現場目視","材料外露","修復報告","施工紀錄","匠師訪談","材料檢測","歷史文獻"])}\n` +
+    "【參考資料來源】\n【材料檢測歷史文獻】";
 
   const subjKnown = ["人物","神祇","歷史故事","戲曲故事","吉祥圖案","動物","植物","水族","器物","文字","山水","其他"];
   const subjectOther = has(r.subject_categories,"其他")
@@ -344,14 +359,17 @@ function buildData(r,c,repairs) {
     `${mark(c?.conservation_strategies,"不當修補材料移除")}  ${mark(c?.conservation_strategies,"原貌復原")}  ${mark(c?.conservation_strategies,"全面重製")}  ` +
     `${mark(c?.conservation_strategies,"移地保存")}  ${mark(c?.conservation_strategies,"複製替換","複製替換（原件典藏）")}\n` +
     `【材料選用】${mark(c?.material_recommendations,"傳統材料","傳統材料（石灰、糯米漿等）")}  ` +
-    `${mark(c?.material_recommendations,"類傳統材料")}  ${mark(c?.material_recommendations,"現代可逆材料")}  ${mark(c?.material_recommendations,"原件碎片回貼")}`;
+    `${mark(c?.material_recommendations,"類傳統材料")}  ${mark(c?.material_recommendations,"現代可逆材料")}  ${mark(c?.material_recommendations,"原件碎片回貼")}\n` +
+    `【其他建議】${c?.professional_assessment_needed ? "■" : "□"} 需委託專業修復單位評估  ` +
+    `${c?.urgent_treatment_needed ? "■" : "□"} 需緊急處理（短期內）`;
 
   const source_block =
     `資料來源：${mark(r.source_types,"現場落款")}  ${mark(r.source_types,"修繕碑記")}  ${mark(r.source_types,"廟方檔案")}  ` +
     `${mark(r.source_types,"修復報告")}  ${mark(r.source_types,"歷史照片")}\n` +
     `${has(r.source_types,"訪談") ? "■" : "□"} 訪談受訪者：${txt(r.interviewee) || "___________"}  ${mark(r.source_types,"文獻")}  ${mark(r.source_types,"推定")}  □ 其他：_____\n` +
     `判定可信程度：${radio(r.dating_confidence,"確定","確定")}  ${radio(r.dating_confidence,"高度可能","高度可能")}  ` +
-    `${radio(r.dating_confidence,"推測","推測")}  ${radio(r.dating_confidence,"待考","待考")}`;
+    `${radio(r.dating_confidence,"推測","推測")}  ${radio(r.dating_confidence,"待考","待考")}\n` +
+    `【原作者】　【現存作品年代】${txt(repair.existing_work_year) || txt(r.artifact_year)}`;
 
   const currentStatus = txt(repair.current_status);
   const repair_history_block =
@@ -359,32 +377,35 @@ function buildData(r,c,repairs) {
     `修繕年代：${txt(repair.repair_year)||"____________________"}    修繕匠師：${txt(repair.artisan)||"__________________"}\n` +
     `現存狀態：${currentStatus.includes("原件")?"■":"□"} 原件  ${currentStatus.includes("局部更新")?"■":"□"} 局部更新  ` +
     `${currentStatus.includes("全面重製")?"■":"□"} 全面重製  ${currentStatus.includes("年代不明")?"■":"□"} 年代不明\n` +
-    `修繕方式／紀錄來源：${txt(repair.repair_method)||txt(repair.source)||"________________________________________________"}\n` +
-    `其他備註：${txt(repair.note)||txt(r.other_notes)||"________________________________________________"}`;
+    `修繕方式：${txt(repair.repair_method)}　紀錄來源：${txt(repair.source)}\n` +
+    `修繕備註：${txt(repair.note)}`;
 
   return {
     title: txt(r.title),
     record_code: txt(r.record_code),
-    location_block,
+    area_name: AREA_NAMES[r.area] || txt(r.area),
+    roof_name: ROOF_NAMES[r.roof_position] || txt(r.roof_position),
+    direction_choices,
+    component_name: COMPONENT_NAMES[r.component_code] || txt(r.component_code),
     inspector: txt(r.inspector),
-    inspection_unit: txt(r.inspection_unit),
+    inspection_unit: txt(r.inspection_unit) || "國立臺灣藝術大學古蹟藝術修護學系",
     inspection_date: formatDateTW(r.inspection_date),
-    cultural_asset_name: "國定古蹟—\n文授資局蹟字第 10730122031 號",
     age_block,
     craft_block,
     author_signature: txt(r.author_signature),
     period_block,
-    composition_block,
-    size_block,
+    composition_and_size: `${composition_block}\n尺寸（cm）：${size_block}`,
     material_cp_cs,
     material_jp,
     material_basis_block,
     subject_block,
+    placement_block,
     damage_block,
     condition_level_block,
     repair_advice_block,
     source_block,
-    repair_history_block
+    repair_history_block,
+    other_notes: txt(r.note) || txt(r.other_notes)
   };
 }
 
@@ -420,6 +441,25 @@ async function buildDocxBlob() {
     throw new Error("Word 匯出元件尚未載入，請重新整理頁面後再試。");
   }
 
+  const input = id => document.getElementById(id);
+  const representative = input("representativePhoto").files[0];
+  const close = Array.from(input("closePhotos").files);
+  const details = Array.from(input("detailPhotos").files);
+  if (close.length > 8 || details.length > 2) {
+    throw new Error("近景影像最多 8 張，細部影像最多 2 張。請重新選取照片。");
+  }
+  const photoFields = {
+    representative_notes: [
+      `攝影時間：${formatDateTW(input("representativeDate").value)}`,
+      `攝影者：${input("representativePhotographer").value.trim()}`,
+      `授權說明：${input("representativeRights").value.trim()}`
+    ].join("　"),
+    detail_note_1: input("detailNote1").value.trim(),
+    detail_note_2: input("detailNote2").value.trim()
+  };
+  close.forEach((file, index) => { photoFields[`close_name_${index + 1}`] = file.name; });
+  details.forEach((file, index) => { photoFields[`detail_name_${index + 1}`] = file.name; });
+
   const templateRes = await fetch("./survey-template.docx", { cache:"no-store" });
   if (!templateRes.ok) {
     throw new Error("找不到 survey-template.docx，請確認檔案已上傳到同一個 GitHub Pages 目錄。");
@@ -427,6 +467,7 @@ async function buildDocxBlob() {
 
   const arrayBuffer = await templateRes.arrayBuffer();
   const zip = new window.PizZip(arrayBuffer);
+  await embedSurveyPhotos(zip, { representative, close, details });
 
   const doc = new window.docxtemplater(zip, {
     paragraphLoop: true,
@@ -434,7 +475,7 @@ async function buildDocxBlob() {
     nullGetter: () => ""
   });
 
-  doc.render(payload);
+  doc.render({ ...payload, ...photoFields });
 
   return doc.getZip().generate({
     type:"blob",
@@ -459,18 +500,19 @@ async function downloadDocx() {
   if (!payload) return;
 
   downloadBtn.disabled = true;
+  previewBtn.disabled = true;
   downloadBtn.textContent = "正在建立 Word……";
   errorBox.textContent = "";
 
   try {
     const blob = await buildDocxBlob();
-    lastGeneratedBlob = blob;
     triggerDocxDownload(blob);
   } catch (err) {
     console.error(err);
     errorBox.textContent = "❌ " + (err?.message || String(err));
   } finally {
     downloadBtn.disabled = false;
+    previewBtn.disabled = false;
     downloadBtn.textContent = "下載 Word 調查表";
   }
 }
@@ -479,17 +521,19 @@ async function previewDocx() {
   if (!payload) return;
 
   previewBtn.disabled = true;
+  downloadBtn.disabled = true;
+  previewDownloadBtn.disabled = true;
   previewBtn.textContent = "正在建立預覽……";
   errorBox.textContent = "";
   previewModal.classList.add("open");
   previewModal.setAttribute("aria-hidden","false");
   previewLoading.style.display = "block";
+  previewLoading.textContent = "正在建立預覽……";
   docxPreview.innerHTML = "";
+  lastGeneratedBlob = null;
 
   try {
     const blob = await buildDocxBlob();
-    lastGeneratedBlob = blob;
-
     if (!window.JSZip) {
       throw new Error("Word 預覽所需的 JSZip 尚未載入，請重新整理頁面後再試。");
     }
@@ -511,12 +555,15 @@ async function previewDocx() {
     });
 
     previewLoading.style.display = "none";
+    lastGeneratedBlob = blob;
+    previewDownloadBtn.disabled = false;
   } catch (err) {
     console.error(err);
     previewLoading.style.display = "block";
     previewLoading.textContent = "❌ " + (err?.message || String(err));
   } finally {
     previewBtn.disabled = false;
+    downloadBtn.disabled = false;
     previewBtn.textContent = "預覽調查表";
   }
 }
@@ -528,15 +575,12 @@ function closePreview() {
 
 previewBtn.addEventListener("click", previewDocx);
 downloadBtn.addEventListener("click", downloadDocx);
-previewDownloadBtn.addEventListener("click", async () => {
-  try {
-    const blob = lastGeneratedBlob || await buildDocxBlob();
-    lastGeneratedBlob = blob;
-    triggerDocxDownload(blob);
-  } catch (err) {
-    console.error(err);
-    errorBox.textContent = "❌ " + (err?.message || String(err));
-  }
+localPhotos.addEventListener("input", () => {
+  lastGeneratedBlob = null;
+  previewDownloadBtn.disabled = true;
+});
+previewDownloadBtn.addEventListener("click", () => {
+  if (lastGeneratedBlob) triggerDocxDownload(lastGeneratedBlob);
 });
 previewCloseBtn.addEventListener("click", closePreview);
 previewModal.addEventListener("click", e => {
