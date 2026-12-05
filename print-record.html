@@ -43,8 +43,8 @@ h1{margin:0;color:var(--green);font-size:24px}
 }
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;color:var(--orange)}
 .local-photos{margin:18px 0 0;padding:14px;border:1px solid var(--border);border-radius:10px;min-width:0}
-.local-photos legend{color:var(--green);font-weight:700}
-.local-photos p{margin:0 0 12px}
+.local-photos summary{color:var(--green);font-weight:700;cursor:pointer}
+.local-photos p{margin:8px 0 12px}
 .local-photo-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
 .local-photo-fields label{display:grid;gap:4px;font-size:14px}
 .local-photo-fields input,.local-photo-fields textarea{box-sizing:border-box;width:100%;min-width:0;font:inherit}
@@ -137,8 +137,9 @@ button,a.btn{
       <div>輸出格式：<strong>.docx</strong></div>
     </div>
 
-    <fieldset class="local-photos" id="localPhotos">
-      <legend>本機照片（選填）</legend>
+    <p class="sub">可以直接預覽或下載調查表。未選照片的欄位會留白。</p>
+    <details class="local-photos" id="localPhotos">
+      <summary>加入本機照片（選填）</summary>
       <p class="sub">照片暫存在此頁，關閉或重新整理後須重新選取。預覽與下載會在瀏覽器內將照片嵌入 Word，過程不會上傳照片。</p>
       <div class="local-photo-fields">
         <label>代表照片 <input id="representativePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -150,7 +151,7 @@ button,a.btn{
         <label>第 1 張細部影像說明 <textarea id="detailNote1" rows="2"></textarea></label>
         <label>第 2 張細部影像說明 <textarea id="detailNote2" rows="2"></textarea></label>
       </div>
-    </fieldset>
+    </details>
 
     <div class="actions">
       <button id="previewBtn" type="button" disabled>預覽調查表</button>
