@@ -254,13 +254,6 @@ function buildData(r,c,repairs) {
   };
 
   const direction_choices = `${dir.E?"■":"□"} 東  ${dir.W?"■":"□"} 西  ${dir.S?"■":"□"} 南  ${dir.N?"■":"□"} 北`;
-  const placementChoices = (value, options) => Object.entries(options)
-    .map(([code, name]) => radio(value, code, name))
-    .concat(Object.hasOwn(options, value) ? "□ 其他" : `${value ? "■" : "□"} 其他：${txt(value)}`)
-    .join("  ");
-  const placement_block =
-    `【建築區域】${placementChoices(r.area, AREA_NAMES)}\n` +
-    `【屋面部位】${placementChoices(r.roof_position, ROOF_NAMES)}`;
 
   const age_block =
     `${radio(r.decoration_age_class,"50年以上","製成年代逾50年以上裝飾工藝")}   ` +
@@ -400,7 +393,6 @@ function buildData(r,c,repairs) {
     material_jp,
     material_basis_block,
     subject_block,
-    placement_block,
     damage_block,
     condition_level_block,
     repair_advice_block,
@@ -461,7 +453,7 @@ async function buildDocxBlob() {
   close.forEach((file, index) => { photoFields[`close_name_${index + 1}`] = file.name; });
   details.forEach((file, index) => { photoFields[`detail_name_${index + 1}`] = file.name; });
 
-  const templateRes = await fetch("./survey-template.docx?v=3", { cache:"no-store" });
+  const templateRes = await fetch("./survey-template.docx?v=4", { cache:"no-store" });
   if (!templateRes.ok) {
     throw new Error("找不到 survey-template.docx，請確認檔案已上傳到同一個 GitHub Pages 目錄。");
   }
