@@ -186,7 +186,7 @@ button,a.btn{
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { embedSurveyPhotos } from "./assets/survey-photos.js?v=2";
+import { embedSurveyPhotos } from "./assets/survey-photos.js?v=3";
 
 const SUPABASE_URL = "https://kappwvkerqdsvpgzamnc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_WIVgXV-WgBcveNX2yvLs8g_Y2tYDomD";
@@ -461,7 +461,7 @@ async function buildDocxBlob() {
   close.forEach((file, index) => { photoFields[`close_name_${index + 1}`] = file.name; });
   details.forEach((file, index) => { photoFields[`detail_name_${index + 1}`] = file.name; });
 
-  const templateRes = await fetch("./survey-template.docx?v=2", { cache:"no-store" });
+  const templateRes = await fetch("./survey-template.docx?v=3", { cache:"no-store" });
   if (!templateRes.ok) {
     throw new Error("找不到 survey-template.docx，請確認檔案已上傳到同一個 GitHub Pages 目錄。");
   }
@@ -478,7 +478,15 @@ async function buildDocxBlob() {
 
   doc.render({ ...payload, ...photoFields });
 
-  return doc.getZip().generate({
+  const outputZip = doc.getZip();
+  // DOCX parts are UTF-8. Omitting optional declarations avoids parser errors
+  // if an XML serializer or ZIP decoder inserts a prefix before a declaration.
+  for (const part of outputZip.file(/\.(xml|rels)$/i)) {
+    const xml = part.asText();
+    const normalized = xml.replace(/^[\s\uFEFF]*(?:<\?xml\s[^?]*\?>[\s\uFEFF]*)+/, "");
+    if (normalized !== xml) outputZip.file(part.name, normalized);
+  }
+  return outputZip.generate({
     type:"blob",
     mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     compression:"DEFLATE"
@@ -494,7 +502,7 @@ function triggerDocxDownload(blob) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function downloadDocx() {
@@ -551,7 +559,7 @@ async function previewDocx() {
       breakPages: true,
       ignoreLastRenderedPageBreak: false,
       experimental: false,
-      trimXmlDeclaration: true,
+      trimXmlDeclaration: false,
       useBase64URL: true
     });
 

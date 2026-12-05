@@ -60,19 +60,20 @@ export async function embedSurveyPhotos(zip, { representative, close, details })
   const documentPath = "word/document.xml";
   const relationshipsPath = "word/_rels/document.xml.rels";
   const typesPath = "[Content_Types].xml";
-  const xml = parser.parseFromString(zip.file(documentPath).asText(), "application/xml");
+  let documentXml = zip.file(documentPath).asText();
+  const xml = parser.parseFromString(documentXml, "application/xml");
   const relationships = parser.parseFromString(zip.file(relationshipsPath).asText(), "application/xml");
   const types = parser.parseFromString(zip.file(typesPath).asText(), "application/xml");
-  const markers = new Map(Array.from(xml.getElementsByTagNameNS(NS.w, "t"), node => [node.textContent.trim(), node]));
   let drawingId = Math.max(0, ...Array.from(xml.getElementsByTagNameNS(NS.wp, "docPr"), node => Number(node.getAttribute("id")) || 0));
 
   async function fillSlot(marker, files, width, height) {
-    const slot = markers.get(marker);
-    if (!slot) {
+    // Each image marker occupies its own run in the shipped Word template.
+    const slot = new RegExp(`<w:r(?:\\s[^>]*)?>\\s*(?:<w:rPr(?:\\s[^>]*)?>(?:(?!<\\/w:rPr>)[\\s\\S])*<\\/w:rPr>\\s*)?<w:t(?:\\s[^>]*)?>\\s*${marker}\\s*<\\/w:t>\\s*<\\/w:r>`);
+    if (!slot.test(documentXml)) {
       if (files.length) throw new Error("調查表範本缺少已選照片的欄位。請重新整理網頁後再試。");
       return;
     }
-    const placeholder = slot.parentNode;
+    const drawings = [];
     for (const file of files) {
       const photo = await resizePhoto(file, width, height);
       const id = ++drawingId;
@@ -85,9 +86,9 @@ export async function embedSurveyPhotos(zip, { representative, close, details })
       relationship.setAttribute("Type", `${NS.r}/image`);
       relationship.setAttribute("Target", `media/${filename}`);
       root.append(relationship);
-      placeholder.before(xml.importNode(createDrawing(id, relationshipId, photo), true));
+      drawings.push(serializer.serializeToString(createDrawing(id, relationshipId, photo)));
     }
-    placeholder.remove();
+    documentXml = documentXml.replace(slot, () => drawings.join(""));
   }
 
   await fillSlot("QQBASE_IMAGE_REP", representative ? [representative] : [], 550, 250);
@@ -108,5 +109,5 @@ export async function embedSurveyPhotos(zip, { representative, close, details })
     zip.file(relationshipsPath, serializer.serializeToString(relationships));
     zip.file(typesPath, serializer.serializeToString(types));
   }
-  zip.file(documentPath, serializer.serializeToString(xml));
+  zip.file(documentPath, documentXml);
 }
