@@ -63,12 +63,15 @@ export async function embedSurveyPhotos(zip, { representative, close, details })
   const xml = parser.parseFromString(zip.file(documentPath).asText(), "application/xml");
   const relationships = parser.parseFromString(zip.file(relationshipsPath).asText(), "application/xml");
   const types = parser.parseFromString(zip.file(typesPath).asText(), "application/xml");
-  const markers = new Map(Array.from(xml.getElementsByTagNameNS(NS.w, "t"), node => [node.textContent, node]));
+  const markers = new Map(Array.from(xml.getElementsByTagNameNS(NS.w, "t"), node => [node.textContent.trim(), node]));
   let drawingId = Math.max(0, ...Array.from(xml.getElementsByTagNameNS(NS.wp, "docPr"), node => Number(node.getAttribute("id")) || 0));
 
   async function fillSlot(marker, files, width, height) {
     const slot = markers.get(marker);
-    if (!slot) throw new Error("新版調查表缺少影像欄位。");
+    if (!slot) {
+      if (files.length) throw new Error("調查表範本缺少已選照片的欄位。請重新整理網頁後再試。");
+      return;
+    }
     const placeholder = slot.parentNode;
     for (const file of files) {
       const photo = await resizePhoto(file, width, height);
