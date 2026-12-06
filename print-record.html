@@ -167,7 +167,10 @@ button,a.btn{
 <div id="previewModal" class="preview-modal" aria-hidden="true">
   <div class="preview-card">
     <div class="preview-head">
-      <strong>調查表預覽</strong>
+      <div>
+        <strong>調查表預覽</strong>
+        <div id="previewRecordCode" class="code"></div>
+      </div>
       <div class="preview-head-actions">
         <button id="previewDownloadBtn" type="button">下載 Word</button>
         <button id="previewCloseBtn" type="button">關閉</button>
@@ -185,15 +188,6 @@ button,a.btn{
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { embedSurveyPhotos } from "./assets/survey-photos.js?v=3";
-
-const SUPABASE_URL = "https://kappwvkerqdsvpgzamnc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_WIVgXV-WgBcveNX2yvLs8g_Y2tYDomD";
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true }
-});
-
 const AREA_NAMES = {
   SH:"三川殿", FL:"前殿龍門", FR:"前殿虎門", LC:"左下山前廊", RC:"右下山前廊",
   XL:"左下山護室", XR:"右下山護室", BT:"鐘樓", DT:"鼓樓", GL:"左過水廊",
@@ -211,6 +205,7 @@ const COMPONENT_NAMES = {
 
 const params = new URLSearchParams(location.search);
 const recordId = params.get("id");
+const recordCode = params.get("code")?.trim();
 const previewBtn = document.getElementById("previewBtn");
 const downloadBtn = document.getElementById("downloadBtn");
 const previewModal = document.getElementById("previewModal");
@@ -219,6 +214,7 @@ const previewDownloadBtn = document.getElementById("previewDownloadBtn");
 const previewLoading = document.getElementById("previewLoading");
 const docxPreview = document.getElementById("docxPreview");
 const errorBox = document.getElementById("error");
+const recordCodeLabel = document.getElementById("recordCode");
 const localPhotos = document.getElementById("localPhotos");
 let payload = null;
 let lastGeneratedBlob = null;
@@ -402,24 +398,26 @@ function buildData(r,c,repairs) {
   };
 }
 
-async function loadRecord() {
-  if (!recordId) throw new Error("網址缺少作品 id。");
+async function loadRecord(supabase) {
+  if (!recordId && !recordCode) throw new Error("網址缺少作品編號。請從作品詳情重新開啟匯出頁。");
 
-  const { data:{session} } = await supabase.auth.getSession();
+  const { data:{session}, error: authError } = await supabase.auth.getSession();
+  if (authError) throw authError;
   if (!session) throw new Error("請先登入研究人員帳號。");
 
-  const [recordRes, conditionRes, repairRes] = await Promise.all([
-    supabase.from("survey_records").select("*").eq("id",recordId).single(),
-    supabase.from("condition_records").select("*").eq("record_id",recordId).maybeSingle(),
-    supabase.from("repair_records").select("*").eq("record_id",recordId).order("created_at",{ascending:true})
-  ]);
-
+  const recordRes = await supabase.from("survey_records").select("*")
+    .eq(recordId ? "id" : "record_code", recordId || recordCode).single();
   if (recordRes.error) throw recordRes.error;
+  const r = recordRes.data;
+  const [conditionRes, repairRes] = await Promise.all([
+    supabase.from("condition_records").select("*").eq("record_id",r.id).maybeSingle(),
+    supabase.from("repair_records").select("*").eq("record_id",r.id).order("created_at",{ascending:true})
+  ]);
   if (conditionRes.error) throw conditionRes.error;
   if (repairRes.error) throw repairRes.error;
 
-  const r = recordRes.data;
-  document.getElementById("recordCode").textContent = r.record_code || "—";
+  recordCodeLabel.textContent = r.record_code || "—";
+  document.getElementById("previewRecordCode").textContent = r.record_code || "";
   document.getElementById("titleText").textContent = r.title || "—";
 
   payload = buildData(r, conditionRes.data || {}, repairRes.data || []);
@@ -460,6 +458,7 @@ async function buildDocxBlob() {
 
   const arrayBuffer = await templateRes.arrayBuffer();
   const zip = new window.PizZip(arrayBuffer);
+  const { embedSurveyPhotos } = await import("./assets/survey-photos.js?v=3");
   await embedSurveyPhotos(zip, { representative, close, details });
 
   const doc = new window.docxtemplater(zip, {
@@ -591,11 +590,31 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && previewModal.classList.contains("open")) closePreview();
 });
 
-loadRecord().catch(err => {
-  console.error(err);
-  errorBox.textContent = "❌ " + (err?.message || String(err));
-  document.getElementById("recordCode").textContent = "讀取失敗";
-});
+async function initialize() {
+  if (recordCode) recordCodeLabel.textContent = recordCode;
+  const timeout = setTimeout(() => {
+    errorBox.textContent = "作品資料讀取時間較長。請確認網路連線，或重新整理後再試。";
+  }, 15000);
+  try {
+    if (location.protocol === "file:") {
+      throw new Error("目前開啟的是本機 HTML。請從 QQbase 線上網站或本機 HTTP 預覽開啟作品。");
+    }
+    const { supabase } = await import("./supabase-client.js").catch(() => {
+      throw new Error("無法載入資料庫連線元件。請確認網路連線後重新整理。");
+    });
+    await loadRecord(supabase);
+    errorBox.textContent = "";
+    if (params.get("preview") === "1") await previewDocx();
+  } catch (err) {
+    console.error(err);
+    errorBox.textContent = "❌ " + (err?.message || String(err));
+    if (!recordCode) recordCodeLabel.textContent = "讀取失敗";
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+initialize();
 </script>
 </body>
 </html>
