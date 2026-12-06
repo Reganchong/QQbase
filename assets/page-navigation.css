@@ -1,3 +1,10 @@
+.site-icon {
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: -0.22em;
+    object-fit: contain;
+}
+
 .page-navigation {
     position: fixed;
     z-index: 50;
@@ -52,7 +59,9 @@
 }
 
 .page-navigation a {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 10px 12px;
     border-radius: 7px;
     color: inherit;

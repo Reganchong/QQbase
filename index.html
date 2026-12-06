@@ -120,7 +120,6 @@
         }
 
         .menu-item {
-            min-height: 190px;
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-top: 5px solid var(--temple-green);
@@ -144,19 +143,12 @@
         .menu-item.gray { border-top-color: var(--temple-gray); }
 
         .menu-item h2 {
-            margin: 0 0 10px;
+            margin: 0;
             color: var(--temple-green);
             font-size: 19px;
         }
 
         .menu-item.orange h2 { color: var(--temple-orange); }
-
-        .menu-item p {
-            margin: 0;
-            color: var(--text-sub);
-            font-size: 13px;
-            line-height: 1.65;
-        }
 
         .menu-tag {
             margin-top: 18px;
@@ -175,44 +167,6 @@
             color: var(--temple-orange);
         }
 
-        .section-title {
-            margin: 28px 2px 12px;
-            color: var(--temple-green);
-            font-size: 15px;
-            font-weight: 800;
-        }
-
-        .workflow {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 18px;
-        }
-
-        .workflow-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-            align-items: stretch;
-        }
-
-        .step {
-            text-align: center;
-            padding: 12px 8px;
-            border-radius: 10px;
-            background: var(--bg-soft);
-            color: var(--text-sub);
-            font-size: 12px;
-            line-height: 1.5;
-        }
-
-        .step strong {
-            display: block;
-            color: var(--temple-green);
-            font-size: 13px;
-            margin-bottom: 3px;
-        }
-
         .footer {
             text-align: center;
             color: var(--text-sub);
@@ -223,13 +177,11 @@
 
         @media (max-width: 700px) {
             .menu-grid { grid-template-columns: 1fr; }
-            .workflow-grid { grid-template-columns: 1fr 1fr; }
             h1 { font-size: 21px; }
             .hero { padding: 22px 18px; }
         }
 
         @media (max-width: 430px) {
-            .workflow-grid { grid-template-columns: 1fr; }
             .auth-panel { align-items: stretch; }
             .auth-actions { width: 100%; }
             .auth-actions .small-btn {
@@ -237,21 +189,17 @@
                 text-align: center;
             }
         }
-        .home-icon {
-            width: 1.2em;
-            height: 1.2em;
-            vertical-align: -0.22em;
-        }
     </style>
 <link rel="stylesheet" href="assets/page-navigation.css">
 <script defer src="assets/page-navigation.js"></script>
+<link rel="icon" type="image/svg+xml" href="assets/icons/hall-sanchuan.svg">
 </head>
 
 <body>
 <div class="container">
 
     <div class="hero">
-        <h1><img class="home-icon" src="assets/icons/hall-sanchuan.svg" alt=""> 屋面傳統裝飾普查系統</h1>
+        <h1><img class="site-icon" src="assets/icons/hall-sanchuan.svg" alt=""> 屋面傳統裝飾普查系統</h1>
         <div class="subtitle">
             屋面裝飾調查・影像保存・
             <span id="managementText">資料管理</span>
@@ -272,7 +220,7 @@
             </div>
 
             <div class="auth-actions">
-                <a id="loginBtn" href="login.html" class="small-btn login-btn"><img class="home-icon" src="assets/icons/researcher.svg" alt=""> 研究人員登入</a>
+                <a id="loginBtn" href="login.html" class="small-btn login-btn"><img class="site-icon" src="assets/icons/researcher.svg" alt=""> 研究人員登入</a>
                 <button id="logoutBtn" type="button" class="small-btn logout-btn" style="display:none;">登出</button>
             </div>
         </div>
@@ -281,60 +229,23 @@
     <div class="menu-grid">
 
         <a href="log.html" class="menu-item orange">
-            <div>
-                <h2><img class="home-icon" src="assets/icons/field-survey.svg" alt=""> 現場調查</h2>
-                <p>
-                    建立作品編號、選擇殿區與屋面位置、記錄工藝形式與調查影像。
-                    有網路時直接寫入 Supabase；斷網時可先暫存，待恢復連線後同步。
-                </p>
-            </div>
+            <h2><img class="site-icon" src="assets/icons/field-survey.svg" alt=""> 現場調查</h2>
             <span class="menu-tag">田野調查</span>
         </a>
 
         <a href="query.html" class="menu-item">
-            <div>
-                <h2><img class="home-icon" src="assets/icons/database-search.svg" alt=""> 資料庫查詢與編輯</h2>
-                <p>
-                    直接查詢雲端普查資料，依作品編號、殿區、方位、屋面部位、
-                    構件與工藝形式進行篩選，並進入完整作品調查表補充或修改資料。
-                </p>
-            </div>
+            <h2><img class="site-icon" src="assets/icons/database-search.svg" alt=""> 資料庫查詢與編輯</h2>
             <span class="menu-tag">研究管理</span>
         </a>
 
         <a href="display.html" class="menu-item gray">
-            <div>
-                <h2><img class="home-icon" src="assets/icons/showcase.svg" alt=""> 普查成果展示</h2>
-                <p>
-                    以圖像與分類方式呈現普查成果，供成果發表、觸控展示與一般瀏覽使用。
-                    後續將改為直接讀取雲端資料庫。
-                </p>
-            </div>
+            <h2><img class="site-icon" src="assets/icons/showcase.svg" alt=""> 普查成果展示</h2>
             <span class="menu-tag">成果展示</span>
         </a>
-</div>
-
-    <div class="section-title">系統工作流程</div>
-
-    <div class="workflow">
-        <div class="workflow-grid">
-            <div class="step">
-                <strong>1. 建立作品</strong>
-                log.html
-            </div>
-            <div class="step">
-                <strong>2. 雲端保存</strong>
-                Supabase
-            </div>
-            <div class="step">
-                <strong>3. 查詢補登</strong>
-                query / record
-            </div>
-            <div class="step">
-                <strong>4. 成果展示</strong>
-                display.html
-            </div>
-        </div>
+        <a href="import-record.html" class="menu-item">
+            <h2><img class="site-icon" src="assets/icons/literature.svg" alt=""> 匯入調查表</h2>
+            <span class="menu-tag">PDF／Word</span>
+        </a>
     </div>
 
     <div class="footer">

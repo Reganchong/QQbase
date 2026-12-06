@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匯入調查表</title>
+<link rel="stylesheet" href="assets/page-navigation.css">
+<script defer src="assets/page-navigation.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#f7f5f2;color:#2f2d2b;font-family:system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:24px;background:#fff;border:1px solid #d7d0c8;border-radius:16px}
+h1{margin:0 0 12px;color:#5c634b;font-size:24px}
+p{line-height:1.55}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:20px 0}
+label{font-weight:600}
+.field{display:grid;gap:5px;align-content:start}
+.wide{grid-column:1/-1}
+input,textarea,button{font:inherit}
+input:not([type="checkbox"]),textarea{width:100%;min-width:0;padding:8px;border:1px solid #d7d0c8;border-radius:8px}
+textarea{resize:vertical}
+fieldset{min-width:0;border:1px solid #d7d0c8;border-radius:8px}
+fieldset label{display:inline-block;margin-right:12px}
+.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+button{border:0;border-radius:8px;background:#5c634b;color:#fff;padding:9px 14px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+a{color:#5c634b}
+summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:inherit}
+#status{white-space:pre-wrap}
+</style>
+<link rel="icon" type="image/svg+xml" href="assets/icons/literature.svg">
+</head>
+<body>
+<main>
+  <h1><img class="site-icon" src="assets/icons/literature.svg" alt=""> 匯入調查表</h1>
+  <p>選擇 Word（.docx）或 PDF，核對基本資料後再登錄。保存狀況與修繕紀錄可在完整調查表補填。</p>
+  <label class="field">調查表檔案
+    <input id="surveyFile" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+  </label>
+  <p id="status" role="status"></p>
+  <form id="importForm" hidden>
+    <div class="fields">
+      <label class="field">作品編號 <input name="record_code" required placeholder="LS-MH-S-ER-12-005"></label>
+      <label class="field">題材名稱 <input name="title"></label>
+      <label class="field">檢視人員 <input name="inspector"></label>
+      <label class="field">檢視單位 <input name="inspection_unit"></label>
+      <label class="field">檢視日期 <input name="inspection_date" type="date"></label>
+      <label class="field">作者／落款 <input name="author_signature"></label>
+      <label class="field">年代區間 <input name="period_range"></label>
+      <label class="field">文物紀年 <input name="artifact_year"></label>
+      <fieldset class="wide">
+        <legend>工藝類型</legend>
+        <label><input name="crafts" type="checkbox" value="CP"> 剪黏</label>
+        <label><input name="crafts" type="checkbox" value="CS"> 泥塑</label>
+        <label><input name="crafts" type="checkbox" value="JP"> 交趾陶</label>
+      </fieldset>
+      <label class="field wide">題材內容與典故 <textarea name="subject_description" rows="4"></textarea></label>
+      <label class="field wide">備註 <textarea name="note" rows="2"></textarea></label>
+    </div>
+    <details id="sourceDetails" hidden>
+      <summary>查看讀出的原文</summary>
+      <pre id="sourceText"></pre>
+    </details>
+    <div class="actions">
+      <button id="saveImport" type="submit">登錄資料</button>
+      <a id="openRecord" hidden>開啟完整調查表</a>
+      <a id="loginLink" href="login.html" target="_blank" rel="noopener" hidden>研究人員登入</a>
+    </div>
+  </form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<script type="module">
+import { readSurveyDocument, splitSurveyCode } from "./assets/survey-import.js";
+
+const fileInput = document.getElementById("surveyFile");
+const form = document.getElementById("importForm");
+const status = document.getElementById("status");
+const sourceText = document.getElementById("sourceText");
+const sourceDetails = document.getElementById("sourceDetails");
+const save = document.getElementById("saveImport");
+const openRecord = document.getElementById("openRecord");
+const login = document.getElementById("loginLink");
+let saving = false;
+
+fileInput.addEventListener("change", async () => {
+  form.reset();
+  form.hidden = true;
+  openRecord.hidden = true;
+  login.hidden = true;
+  sourceDetails.open = false;
+  sourceText.textContent = "";
+  const file = fileInput.files[0];
+  status.textContent = "";
+  if (!file) return;
+  fileInput.disabled = true;
+  status.textContent = "正在讀取調查表……";
+  try {
+    const { text, draft } = await readSurveyDocument(file);
+    for (const [name, value] of Object.entries(draft)) {
+      if (name === "crafts") {
+        for (const item of form.elements.crafts) item.checked = value.includes(item.value);
+      } else {
+        form.elements.namedItem(name).value = value;
+      }
+    }
+    sourceText.textContent = text;
+    sourceDetails.hidden = !text.trim();
+    status.textContent = text.trim()
+      ? "請核對下方資料。原始文件和圖片會留在瀏覽器。"
+      : "找不到可讀取的文字。掃描 PDF 可在下方手動補填。";
+    save.disabled = false;
+    form.hidden = false;
+  } catch (error) {
+    status.textContent = "無法讀取檔案：" + error.message;
+    fileInput.value = "";
+  } finally {
+    fileInput.disabled = false;
+  }
+});
+
+function showRecord(id) {
+  openRecord.href = `record.html?id=${encodeURIComponent(id)}`;
+  openRecord.hidden = false;
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (saving || save.disabled) return;
+  saving = true;
+  save.disabled = true;
+  fileInput.disabled = true;
+  openRecord.hidden = true;
+  login.hidden = true;
+  status.textContent = "正在登錄資料……";
+  let inserted = false;
+  try {
+    const data = new FormData(form);
+    const record = splitSurveyCode(data.get("record_code"));
+    for (const field of ["title","inspector","inspection_unit","inspection_date","author_signature","period_range","artifact_year","subject_description","note"]) {
+      const value = data.get(field).trim();
+      if (value) record[field] = value;
+    }
+    record.crafts = data.getAll("crafts");
+    const { supabase } = await import("./supabase-client.js");
+    const { data: { session }, error: authError } = await supabase.auth.getSession();
+    if (authError) throw authError;
+    if (!session) {
+      login.hidden = false;
+      throw new Error("請先登入研究人員帳號，再回到此頁登錄。");
+    }
+    const result = await supabase.from("survey_records").insert(record).select("id").single();
+    if (result.error?.code === "23505") {
+      const existing = await supabase.from("survey_records").select("id")
+        .eq("record_code", record.record_code).maybeSingle();
+      if (existing.error) throw existing.error;
+      if (existing.data) {
+        showRecord(existing.data.id);
+        throw new Error("此作品編號已存在。可開啟完整調查表補登資料。");
+      }
+    }
+    if (result.error) throw result.error;
+    inserted = true;
+    showRecord(result.data.id);
+    status.textContent = `已登錄 ${record.record_code}。`;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    saving = false;
+    save.disabled = inserted;
+    fileInput.disabled = false;
+  }
+});
+form.addEventListener("input", () => {
+  if (!saving && !openRecord.hidden) {
+    openRecord.hidden = true;
+    save.disabled = false;
+    status.textContent = "";
+  }
+});
+</script>
+</body>
+</html>

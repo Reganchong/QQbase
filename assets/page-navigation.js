@@ -1,9 +1,10 @@
 (() => {
     const pages = [
-        ["index.html", "首頁"],
-        ["log.html", "現場調查"],
-        ["query.html", "資料庫查詢與編輯"],
-        ["display.html", "普查成果展示"]
+        ["index.html", "首頁", "hall-sanchuan"],
+        ["log.html", "現場調查", "field-survey"],
+        ["query.html", "資料庫查詢與編輯", "database-search"],
+        ["display.html", "普查成果展示", "showcase"],
+        ["import-record.html", "匯入調查表", "literature"]
     ];
     const currentPage = location.pathname.split("/").pop() || "index.html";
     const nav = document.createElement("nav");
@@ -19,11 +20,15 @@
 
     const toggle = nav.querySelector("button");
     const links = nav.querySelector("ul");
-    for (const [path, label] of pages) {
+    for (const [path, label, icon] of pages) {
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = path;
-        link.textContent = label;
+        const image = document.createElement("img");
+        image.className = "site-icon";
+        image.src = `assets/icons/${icon}.svg`;
+        image.alt = "";
+        link.append(image, label);
         if (path === currentPage) link.setAttribute("aria-current", "page");
         item.append(link);
         links.append(item);
